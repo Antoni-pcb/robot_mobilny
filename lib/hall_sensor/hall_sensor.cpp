@@ -1,22 +1,45 @@
 #include "hall_sensor.h"
 
-void HallSensor::set_pin(int pin){
-    sensor_pin_ = pin;
-    pinMode(pin, INPUT_PULLUP);
-}
-
 void HallSensor::update(){
-    if(millis() - last_update_ >= treshold_){
-        prev_state_ = magnet_active_;
-        magnet_active_ = !digitalRead(sensor_pin_);
-        last_update_ = millis();
+    uint32_t now = millis();
+    bool raw = read_raw();
+
+    if(last_raw_ != raw){
+        last_change_ = now;
+        last_raw_ = raw;
+        stable_ = false;
+        return;
     }
-    
+    if(now - last_change_ < debounce_){
+        return;
+    }
+    stable_ = true;
+    if(raw != state_){
+        if(raw){
+            rose_flag_ = true;
+            state_ = raw;
+        }
+        if(!raw){
+            fell_flag_ = true;
+            state_ = raw;
+        }
+        return;
+    }
 }
 
-bool HallSensor::detect_pulse(){
-    this->update();
-    if(prev_state_ == true and !magnet_active_){
+bool HallSensor::fell(){
+    if(fell_flag_){
+        fell_flag_ = false;
+        rose_flag_ = false;
+        return true;
+    }
+    return false;
+}
+
+bool HallSensor::rose(){
+    if(rose_flag_){
+        fell_flag_ = false;
+        rose_flag_ = false;
         return true;
     }
     return false;

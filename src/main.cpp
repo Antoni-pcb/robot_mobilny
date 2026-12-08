@@ -42,8 +42,8 @@ const uint8_t qtr_pins_left[SensorCount] = {27,32,33};
 const uint8_t qtr_pins_right[SensorCount] = {12,13,14};
 const int qtr_ctrl_pin = 4;
 
-HallSensor front_hall_sensor;
-HallSensor back_hall_sensor;
+HallSensor front_hall_sensor(22, 10);
+HallSensor back_hall_sensor(23, 10);
 
 const int front[8] = {-1, 1, 1, 1, -1, -1, 1, -1};
 const int back[8] = {1, -1, -1, -1, 1, 1, -1, 1};
@@ -107,10 +107,8 @@ void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
 
   //setup czujników halla
-  front_hall_sensor.set_pin(22);
-  front_hall_sensor.set_treshold(50);
-  back_hall_sensor.set_pin(23);
-  back_hall_sensor.set_treshold(50);
+  front_hall_sensor.setup();
+  back_hall_sensor.setup();
 
   //setup i kalibracja czujników QTR
   pinMode(qtr_ctrl_pin, OUTPUT);
@@ -152,23 +150,30 @@ std::ostringstream serial_message;
 
 void loop() {
 uint32_t now = millis();
+front_hall_sensor.update();
+back_hall_sensor.update();
 
 switch(current_state){
 case DOCKED:
   update_servo(Type::Speed, 0);
   update_servo(Type::Angle, 0);
-  if(front_hall_sensor.detect_pulse()){
+  if(front_hall_sensor.fell()){
     current_side = &back_side;
+    front_hall_sensor.clear();
     current_state = RUNNING;
+    break;
   }
-  if(back_hall_sensor.detect_pulse()){
+  if(back_hall_sensor.fell()){
     current_side = &front_side;
+    back_hall_sensor.clear();
     current_state = RUNNING;
+    break;
   }
   break;
 
 case RUNNING:
-  if(current_side->hall->get_magnet_active()){
+  if(current_side->hall->rose()){
+    current_side->hall->clear();
     current_state = WAITING;
     break;
   }
@@ -187,7 +192,7 @@ case RUNNING:
 
 case WAITING:
   update_servo(Type::Speed, 0);
-  if(current_side->hall->detect_pulse()){
+  if(current_side->hall->fell()){
     current_state = DOCKED;
   }
   break;

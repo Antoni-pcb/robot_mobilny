@@ -4,19 +4,33 @@
 #include<Arduino.h>
 
 class HallSensor {
-private:
-    int sensor_pin_;
-    bool prev_state_;
-    bool magnet_active_;
-    uint32_t last_update_;
-    uint32_t treshold_;
 public:
-    HallSensor(): sensor_pin_{}, prev_state_{}, magnet_active_{}, treshold_{} { last_update_ = millis(); }
-    void set_treshold(uint32_t treshold){ treshold_ = treshold; }
-    void set_pin(int pin);
-    bool get_magnet_active(){ return magnet_active_; }
+    HallSensor(int pin, uint32_t d): pin_{pin}, debounce_{d} {}
+    void setup() { 
+        pinMode(pin_, INPUT_PULLUP);
+        bool raw = read_raw();
+        last_raw_ = raw;
+        state_ = raw;
+        stable_ = true;
+        last_change_ = millis();
+    }
+    void clear() { rose_flag_ = false; fell_flag_ = false; }
+    void set_debounce(uint32_t d) { debounce_ = d; }
     void update();
-    bool detect_pulse();
+    bool fell();
+    bool rose();
+private:
+    bool read_raw() { return !digitalRead(pin_); }
+    int pin_;
+    bool last_raw_{false};
+    uint32_t last_change_{0};
+    uint32_t debounce_;
+
+    bool state_{false};
+    bool stable_{false};
+    bool rose_flag_{false};
+    bool fell_flag_{false};
 };
+    
 
 #endif
